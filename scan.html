@@ -1,20 +1,59 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan Kartu Mie Tjahaya</title></head>
-<body style="font-family:sans-serif;max-width:420px;margin:auto;padding:12px;text-align:center">
-<h2>Scan Kartu Free</h2><div id="reader"></div><p id="info"></p>
-<button onclick="localStorage.removeItem('exec');location.reload()">Ganti link sistem</button>
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kasir Free Mie Tjahaya</title>
+<style>body{font-family:sans-serif;max-width:420px;margin:auto;padding:12px}input,button.b{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;font-size:16px;border-radius:10px;border:1px solid #ccc}button.b{background:#d8322a;color:#fff;font-weight:bold}.cap{display:inline-block;width:84px;height:84px;margin:4px;border:3px solid #d8322a;border-radius:50%;color:#d8322a;font-size:12px;text-align:center;vertical-align:top;padding-top:18px;box-sizing:border-box;transform:rotate(-10deg)}</style></head><body>
+<h2 style="color:#d8322a">Free 1 Bulan - Mie Tjahaya</h2>
+<div id="reader"></div>
+<input id="id" placeholder="ID kartu (scan atau ketik)">
+<input id="pin" type="password" placeholder="PIN kasir">
+<button class="b" onclick="kirim('cek')">Cek kartu</button>
+<p id="info"></p>
+<div id="form" hidden>
+  <input id="menu" placeholder="Nama menu yang diambil">
+  <input id="kasir" placeholder="Nama kasir">
+  <button class="b" onclick="ambil('Mie')">Stempel: FREE MIE</button>
+  <button class="b" onclick="ambil('Snack')">Stempel: FREE SNACK</button>
+</div>
+<div id="stempel"></div>
+<p><button onclick="localStorage.removeItem('exec');location.reload()">Ganti link sistem</button></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
+const $ = i => document.getElementById(i);
 let url = localStorage.getItem('exec');
 if (!url) {
-  url = (prompt('Tempel link Web App (akhiran /exec)') || '').trim();
-  if (url.endsWith('/exec')) localStorage.setItem('exec', url); else url = '';
+  url = (prompt('Tempel link Web App (akhiran /exec)') || '').trim().replace(/\/u\/\d+\//, '/');
+  if (url.endsWith('/exec')) localStorage.setItem('exec', url);
+  else { url = ''; $('info').textContent = 'Link belum benar, muat ulang halaman.'; }
 }
-if (!url) document.getElementById('info').textContent = 'Link belum benar, muat ulang halaman.';
-else {
-  const s = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 250 });
-  s.render(kode => {
-    if (!kode.startsWith('MTFREE-')) return;
-    s.clear().then(() => location.href = url + '?id=' + encodeURIComponent(kode));
+new Html5QrcodeScanner('reader', { fps: 10, qrbox: 220 }).render(kode => {
+  if (kode.startsWith('MTFREE-') && $('id').value !== kode) {
+    $('id').value = kode; $('form').hidden = true; $('stempel').textContent = '';
+    $('info').textContent = 'Kartu terbaca. Isi PIN lalu Cek kartu.';
+  }
+});
+$('id').oninput = () => { $('form').hidden = true; };
+let sibuk = false;
+async function kirim(aksi, jenis) {
+  if (sibuk || !url) return;
+  sibuk = true; $('form').hidden = true; $('info').textContent = 'Memproses...';
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', body: JSON.stringify({
+      aksi, jenis, id: $('id').value, pin: $('pin').value, menu: $('menu').value, kasir: $('kasir').value }) });
+    const k = await r.json();
+    if (k.error) { $('info').textContent = k.error; if (aksi === 'klaim') $('info').textContent += ' (tekan Cek kartu lagi)'; }
+    else tampil(k);
+  } catch (e) {
+    $('info').textContent = 'Gagal terhubung. Cek internet dan deployment, lalu tekan Cek kartu untuk melihat apakah stempel sudah masuk.';
+  }
+  sibuk = false;
+}
+function ambil(j) { if (confirm('Stempel free ' + j + '?')) kirim('klaim', j); }
+function tampil(k) {
+  $('info').textContent = k.nama + ' (' + k.id + ') - ' + (k.status || 'Bisa klaim hari ini');
+  $('form').hidden = !!k.status;
+  $('stempel').textContent = '';
+  k.riwayat.forEach(r => {
+    const c = document.createElement('div'); c.className = 'cap';
+    c.innerText = 'FREE\n' + r.jenis.toUpperCase() + '\n' + r.tgl.slice(5);
+    c.title = r.menu; $('stempel').appendChild(c);
   });
 }
 </script></body></html>
