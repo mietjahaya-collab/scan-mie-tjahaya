@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan Kartu Mie Tjahaya</title></head>
+<body style="font-family:sans-serif;max-width:420px;margin:auto;padding:12px;text-align:center">
+<h2>Scan Kartu Free</h2><div id="reader"></div><p id="info"></p>
+<button onclick="localStorage.removeItem('exec');location.reload()">Ganti link sistem</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+let url = localStorage.getItem('exec');
+if (!url) {
+  url = (prompt('Tempel link Web App (akhiran /exec)') || '').trim();
+  if (url.endsWith('/exec')) localStorage.setItem('exec', url); else url = '';
+}
+if (!url) document.getElementById('info').textContent = 'Link belum benar, muat ulang halaman.';
+else {
+  const s = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 250 });
+  s.render(kode => {
+    if (!kode.startsWith('MTFREE-')) return;
+    s.clear().then(() => location.href = url + '?id=' + encodeURIComponent(kode));
+  });
+}
+</script></body></html>
