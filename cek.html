@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cek Kartu Free - Mie Tjahaya</title>
+<style>body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px;background:#fff8e1}h2{color:#d8322a}input,button{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;font-size:16px;border-radius:10px;border:1px solid #ccc}button{background:#d8322a;color:#fff;font-weight:bold;border:0}.k{background:#fff;border:3px solid #d8322a;border-radius:16px;padding:14px;margin-top:14px}.cap{display:inline-block;width:92px;height:92px;margin:4px;border:3px solid #d8322a;border-radius:50%;color:#d8322a;font-size:11px;text-align:center;vertical-align:top;padding:16px 4px 0;box-sizing:border-box;transform:rotate(-8deg);overflow:hidden}[hidden]{display:none}</style></head><body>
+<h2>Cek Kartu Free 1 Bulan</h2>
+<p>Masukkan ID kartu dan 4 digit terakhir nomor WA yang terdaftar.</p>
+<input id="id" placeholder="ID kartu, contoh MTFREE-001" autocapitalize="characters">
+<input id="wa4" inputmode="numeric" maxlength="4" placeholder="4 digit terakhir nomor WA">
+<button id="btn">Lihat kartu saya</button>
+<p id="info"></p>
+<div id="hasil" class="k" hidden><b id="nama"></b><br><span id="idk"></span><br><span id="masa"></span>
+<p id="status"></p><p>Sudah klaim: <b id="jml"></b> kali</p><div id="daftar"></div></div>
+<script>
+const URL_SISTEM = 'https://script.google.com/macros/s/AKfycbx3vrAEVIobaknKXDfsAKuXDCdfTeklGj1l764qXXtvGr_Ic_9PZ8j4JcQ90Hd8rqa4/exec';
+const $ = i => document.getElementById(i);
+const tgl = s => new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+$('id').value = (new URLSearchParams(location.search).get('id') || '').toUpperCase();
+let sibuk = false;
+$('btn').onclick = async () => {
+  if (sibuk) return;
+  sibuk = true; $('hasil').hidden = true; $('info').textContent = 'Memuat...';
+  try {
+    const r = await fetch(URL_SISTEM, { method: 'POST', credentials: 'omit',
+      body: JSON.stringify({ aksi: 'pelanggan', id: $('id').value, wa4: $('wa4').value }) });
+    const k = await r.json();
+    if (k.error) { $('info').textContent = k.error; sibuk = false; return; }
+    $('info').textContent = '';
+    $('nama').textContent = k.nama; $('idk').textContent = 'ID: ' + k.id;
+    $('masa').textContent = 'Berlaku ' + tgl(k.mulai) + ' - ' + tgl(k.sampai);
+    $('status').textContent = k.status; $('jml').textContent = k.jumlah;
+    $('daftar').textContent = '';
+    k.riwayat.forEach(x => {
+      const c = document.createElement('div'); c.className = 'cap';
+      c.innerText = 'FREE ' + x.jenis.toUpperCase() + '\n' + x.menu + '\n' + tgl(x.tgl);
+      $('daftar').appendChild(c);
+    });
+    if (!k.riwayat.length) $('daftar').textContent = 'Belum ada klaim.';
+    $('hasil').hidden = false;
+  } catch (e) { $('info').textContent = 'Gagal terhubung. Cek internet lalu coba lagi.'; }
+  sibuk = false;
+};
+</script></body></html>
