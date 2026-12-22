@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kasir Free Mie Tjahaya</title>
-<style>body{font-family:sans-serif;max-width:420px;margin:auto;padding:12px}input,button.b{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;font-size:16px;border-radius:10px;border:1px solid #ccc}button.b{background:#d8322a;color:#fff;font-weight:bold}.cap{display:inline-block;width:84px;height:84px;margin:4px;border:3px solid #d8322a;border-radius:50%;color:#d8322a;font-size:12px;text-align:center;vertical-align:top;padding-top:18px;box-sizing:border-box;transform:rotate(-10deg)}</style></head><body>
+<style>body{font-family:sans-serif;max-width:420px;margin:auto;padding:12px}input,select,button.b{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;font-size:16px;border-radius:10px;border:1px solid #ccc}button.b{background:#d8322a;color:#fff;font-weight:bold}.cap{display:inline-block;width:84px;height:84px;margin:4px;border:3px solid #d8322a;border-radius:50%;color:#d8322a;font-size:11px;text-align:center;vertical-align:top;padding-top:14px;box-sizing:border-box;transform:rotate(-10deg)}[hidden]{display:none!important}</style></head><body>
 <h2 style="color:#d8322a">Free 1 Bulan - Mie Tjahaya</h2>
 <div id="reader"></div>
 <input id="id" placeholder="ID kartu (scan atau ketik)">
@@ -7,17 +7,24 @@
 <button class="b" onclick="kirim('cek')">Cek kartu</button>
 <p id="info"></p>
 <div id="form" hidden>
-  <input id="menu" placeholder="Nama menu yang diambil">
+  <select id="pilih" onchange="ubah()"></select>
+  <div id="manual" hidden>
+    <select id="jenis"><option>Mie</option><option>Snack</option></select>
+    <input id="menu" placeholder="Nama menu">
+    <input id="harga" inputmode="numeric" placeholder="Harga (angka saja)">
+  </div>
+  <p id="hargaInfo"></p>
   <input id="kasir" placeholder="Nama kasir">
-  <button class="b" onclick="ambil('Mie')">Stempel: FREE MIE</button>
-  <button class="b" onclick="ambil('Snack')">Stempel: FREE SNACK</button>
+  <button class="b" onclick="ambil()">Stempel FREE</button>
 </div>
 <div id="stempel"></div>
 <p><button onclick="localStorage.removeItem('exec');location.reload()">Ganti link sistem</button></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 const $ = i => document.getElementById(i);
-let url = localStorage.getItem('exec');
+const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+let url = localStorage.getItem('exec'), daftar = [];
+$('kasir').value = localStorage.getItem('kasir') || '';
 if (!url) {
   url = (prompt('Tempel link Web App (akhiran /exec)') || '').trim().replace(/\/u\/\d+\//, '/');
   if (url.endsWith('/exec')) localStorage.setItem('exec', url);
@@ -31,28 +38,50 @@ new Html5QrcodeScanner('reader', { fps: 10, qrbox: 220 }).render(kode => {
 });
 $('id').oninput = () => { $('form').hidden = true; };
 let sibuk = false;
-async function kirim(aksi, jenis) {
+async function kirim(aksi, d) {
   if (sibuk || !url) return;
   sibuk = true; $('form').hidden = true; $('info').textContent = 'Memproses...';
   try {
-    const r = await fetch(url, { method: 'POST', credentials: 'omit', body: JSON.stringify({
-      aksi, jenis, id: $('id').value, pin: $('pin').value, menu: $('menu').value, kasir: $('kasir').value }) });
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', body: JSON.stringify(Object.assign(
+      { aksi, id: $('id').value, pin: $('pin').value, kasir: $('kasir').value }, d || {})) });
     const k = await r.json();
-    if (k.error) { $('info').textContent = k.error; if (aksi === 'klaim') $('info').textContent += ' (tekan Cek kartu lagi)'; }
+    if (k.error) $('info').textContent = k.error + (aksi === 'klaim' ? ' (tekan Cek kartu lagi)' : '');
     else tampil(k);
   } catch (e) {
-    $('info').textContent = 'Gagal terhubung. Cek internet dan deployment, lalu tekan Cek kartu untuk melihat apakah stempel sudah masuk.';
+    $('info').textContent = 'Gagal terhubung. Cek internet, lalu tekan Cek kartu untuk melihat apakah stempel sudah masuk.';
   }
   sibuk = false;
 }
-function ambil(j) { if (confirm('Stempel free ' + j + '?')) kirim('klaim', j); }
+function isiPilihan() {
+  const p = $('pilih'); p.textContent = '';
+  daftar.forEach((m, i) => p.add(new Option(m.jenis + ' - ' + m.menu + ' (' + rp(m.harga) + ')', i)));
+  p.add(new Option('Lainnya (ketik manual)', 'x'));
+  ubah();
+}
+function ubah() {
+  const x = $('pilih').value === 'x';
+  $('manual').hidden = !x;
+  $('hargaInfo').textContent = x ? '' : 'Harga: ' + rp(daftar[$('pilih').value].harga);
+}
+function ambil() {
+  let jenis, menu, harga;
+  if ($('pilih').value === 'x') { jenis = $('jenis').value; menu = $('menu').value; harga = $('harga').value; }
+  else { const m = daftar[$('pilih').value]; jenis = m.jenis; menu = m.menu; harga = m.harga; }
+  if (!menu.trim()) { $('info').textContent = 'Isi nama menu.'; return; }
+  if (!String(harga).trim() || isNaN(harga)) { $('info').textContent = 'Isi harga dengan angka.'; return; }
+  if (!$('kasir').value.trim()) { $('info').textContent = 'Isi nama kasir.'; return; }
+  localStorage.setItem('kasir', $('kasir').value);
+  if (confirm('Stempel free ' + jenis + ': ' + menu + ' (' + rp(harga) + ')?')) kirim('klaim', { jenis, menu, harga });
+}
 function tampil(k) {
-  $('info').textContent = k.nama + ' (' + k.id + ') - ' + (k.status || 'Bisa klaim hari ini');
+  daftar = k.menu || [];
+  $('info').textContent = k.nama + ' (' + k.id + ') - ' + (k.status || 'Bisa klaim hari ini') + ' | Total free terpakai: ' + rp(k.total);
   $('form').hidden = !!k.status;
+  if (!k.status) isiPilihan();
   $('stempel').textContent = '';
   k.riwayat.forEach(r => {
     const c = document.createElement('div'); c.className = 'cap';
-    c.innerText = 'FREE\n' + r.jenis.toUpperCase() + '\n' + r.tgl.slice(5);
+    c.innerText = 'FREE\n' + r.jenis.toUpperCase() + '\n' + r.tgl.slice(5) + '\n' + rp(r.harga);
     c.title = r.menu; $('stempel').appendChild(c);
   });
 }
